@@ -31,7 +31,7 @@ jobs:
           submodules: recursive
 
       - name: Setup pnpm
-        uses: pnpm/setup@fbda4c85fc2e1e08721cd8763afea8f48d60f024 # v3.0.0
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           cache: true
 
@@ -66,7 +66,7 @@ jobs:
           submodules: recursive
 
       - name: Setup pnpm
-        uses: pnpm/setup@fbda4c85fc2e1e08721cd8763afea8f48d60f024 # v3.0.0
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           cache: true
 
@@ -76,7 +76,7 @@ jobs:
       - name: pnpm e2e
         run: pnpm e2e
 
-  actionlint:
+  workflows:
     runs-on: ubuntu-latest
 
     timeout-minutes: 30
@@ -87,24 +87,31 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Run actionlint
-        uses: docker://rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+      - name: Run arbitre
+        uses: jdx/arbitre@89e2bcc95c89e7d4509061a19636c436f808a726 # v3.0.0
         with:
-          args: -color
+          online: true
 
-  zizmor:
+  ci:
+    needs:
+      - check
+      - e2e
+      - workflows
+
+    if: always()
+
     runs-on: ubuntu-latest
 
     timeout-minutes: 30
 
-    permissions:
-      security-events: write
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Run zizmor
-        uses: zizmorcore/zizmor-action@cc914d7f3750a2d13d75c7f184a1060aa0e9d482 # v0.6.4
+      # A gate on needs.*.result passed when a leg of a matrix was cancelled
+      # because no runner took it. The jobs API reports that leg as cancelled.
+      - name: Fail unless every job succeeded
+        run: |
+          jobs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name != "ci") | "\(.conclusion)\t\(.name)"')
+          echo "$jobs"
+          [[ -n $jobs ]] && ! grep --quiet --invert-match $'^success\t' <<<"$jobs"
+        env:
+          GH_TOKEN: ${{ github.token }}

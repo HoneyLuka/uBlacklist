@@ -6,16 +6,10 @@ import { test } from "node:test";
 import type { RawStorageItems } from "./raw-storage.ts";
 
 globalThis.browser = {
-  i18n: { getMessage: () => "", getUILanguage: () => "en" },
-};
+  i18n: { getMessage: (_name: string) => "", getUILanguage: () => "en" },
+} as typeof browser;
 
 registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith("dayjs/plugin/") && !specifier.endsWith(".js")) {
-      return nextResolve(`${specifier}.js`, context);
-    }
-    return nextResolve(specifier, context);
-  },
   load(url, context, nextLoad) {
     if (url.endsWith(".yml")) {
       return {
